@@ -80,7 +80,7 @@
                             "<(module_root_dir)/FFmpeg",
                         ],
                         "library_dirs": [
-                            "C:\\VulkanSDK\\1.3.280.0\\Lib"
+                            "C:\\VulkanSDK\\1.3.296.0\\Lib"
                         ],
                         "libraries": [
                             "<(module_root_dir)/FFmpeg/libavcodec/avcodec.lib",
