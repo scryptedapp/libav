@@ -19,12 +19,15 @@ jobs:
   build:
     strategy:
       matrix:
-        # need older ubuntu for backwards compat with glibc.
+        # Ubuntu 22.04 (glibc 2.35) is required for backwards compatibility
+        # with prebuilt consumers (Ubuntu 22.04, Debian 12, Raspberry Pi OS
+        # Bookworm). Do not move these to ubuntu-latest/24.04 until the build
+        # runs in a jammy container; 24.04's glibc 2.39 would break them.
         os: [
-          self-hosted-x86_64,
+          ubuntu-22.04,
+          ubuntu-22.04-arm,
           macos-latest,
           macos-15-intel,
-          self-hosted-arm64,
           self-hosted-windows-x86_64,
         ]
 
@@ -33,17 +36,62 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
-        submodules: true
+        # Linux builds fetch shallow submodules below. Keep the existing full
+        # checkout for the persistent Windows runner and the macOS jobs.
+        submodules: ${{ !startsWith(matrix.os, 'ubuntu') }}
 
-    # x86_64 needs yasm
+    # Full FFmpeg/openh264 clones are hundreds of MB; shallow submodules are
+    # sufficient for the pinned build commits.
+    - name: Checkout submodules
+      if: ${{ startsWith(matrix.os, 'ubuntu') }}
+      run: git submodule update --init --force --depth 1 --jobs 4
+
     - name: Set up Homebrew
       if: ${{ matrix.os == 'macos-15-intel' }}
       uses: Homebrew/actions/setup-homebrew@2026.09.13.1
 
-    # see Dockerfile for base image dependencies.
     - name: Install Linux dependencies
-      if: ${{ matrix.os == 'self-hosted-x86_64' || matrix.os == 'self-hosted-arm64' }}
-      run: apt -y update && apt -y install libva-dev libdrm-dev yasm nasm cmake ocl-icd-opencl-dev
+      if: ${{ startsWith(matrix.os, 'ubuntu') }}
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          build-essential cmake nasm yasm pkg-config zlib1g-dev \
+          libva-dev libdrm-dev ocl-icd-opencl-dev
+
+    # cuda-llvm only needs clang and the CUDA driver headers (cuda.h); no
+    # nvcc/CUDA toolkit/driver is required. The full Vulkan SDK is unnecessary
+    # as well: FFmpeg only needs the Vulkan headers plus static
+    # glslang/SPIRV-Tools, and the addon links shaderc_combined.
+    - name: Install Linux x64 GPU headers
+      if: ${{ startsWith(matrix.os, 'ubuntu') && !endsWith(matrix.os, '-arm') }}
+      run: |
+        wget -qO /tmp/cuda-keyring.deb \
+          https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb
+        sudo dpkg -i /tmp/cuda-keyring.deb
+        wget -qO- https://packages.lunarg.com/lunarg-signing-key-pub.asc | \
+          sudo tee /etc/apt/trusted.gpg.d/lunarg.asc > /dev/null
+        sudo wget -qO /etc/apt/sources.list.d/lunarg-vulkan-jammy.list \
+          http://packages.lunarg.com/vulkan/lunarg-vulkan-jammy.list
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          clang cuda-cudart-dev-12-9 \
+          vulkan-headers libvulkan-dev glslang-dev spirv-tools shaderc
+        # LunarG's glslang packages ship shared libraries. Remove them so
+        # FFmpeg and the addon link the static archives and remain portable.
+        sudo find /usr/lib \( -name "libglslang*.so*" -o -name "libSPIRV.so*" \
+          -o -name "libSPVRemapper.so*" -o -name "libSPIRV-Tools*.so*" \) -delete
+
+    # LunarG has no arm64 apt repo. Use Ubuntu's static glslang/SPIRV-Tools and
+    # install the architecture-independent Vulkan headers package directly.
+    # libvulkan-dev conflicts with the newer headers, so don't install it here.
+    - name: Install Linux arm64 GPU headers
+      if: ${{ startsWith(matrix.os, 'ubuntu') && endsWith(matrix.os, '-arm') }}
+      run: |
+        sudo apt-get install -y --no-install-recommends \
+          clang glslang-dev spirv-tools
+        wget -qO /tmp/vulkan-headers.deb \
+          https://packages.lunarg.com/vulkan/pool/main/v/vulkan-headers/vulkan-headers_1.4.313.0~rc1-1lunarg22.04-1_all.deb
+        sudo dpkg -i /tmp/vulkan-headers.deb
 
     - name: Install macOS dependencies
       if: ${{ matrix.os == 'macos-15-intel' }}

@@ -196,6 +196,25 @@
                     },
                 ],
                 [
+                    "OS=='linux' and target_arch=='arm64'",
+                    {
+                        "libraries": [
+                            # vulkan (Ubuntu jammy arm64 static glslang)
+                            "-lglslang",
+                            "-lglslang-default-resource-limits",
+                            "-lMachineIndependent",
+                            "-lOSDependent",
+                            "-lHLSL",
+                            "-lOGLCompiler",
+                            "-lGenericCodeGen",
+                            "-lSPVRemapper",
+                            "-lSPIRV",
+                            "-lSPIRV-Tools-opt",
+                            "-lSPIRV-Tools",
+                        ]
+                    },
+                ],
+                [
                     "OS=='linux' and target_arch=='x64'",
                     {
                         "libraries": [
