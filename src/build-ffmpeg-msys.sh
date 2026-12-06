@@ -28,6 +28,7 @@ make install-static OS=msvc PREFIX=$PWD/../_openh264install
 export PKG_CONFIG_PATH=$PWD/../_openh264install/lib/pkgconfig:$PKG_CONFIG_PATH
 
 cd ../FFmpeg
+chmod +x ../src/clang-cuda.sh
 
 if [ ! -z "$FFMPEG_NO_REBUILD" ]
 then

@@ -63,7 +63,7 @@ jobs:
     - name: Run CUDA-LLVM probe
       shell: cmd
       run: |
-        C:\msys64\msys2_shell.cmd -defterm -no-start -msys -here -c "cd /d/a/libav/libav/FFmpeg && echo with-m64 && clang --cuda-gpu-arch=sm_52 -O2 -std=c++11 -m64 -S -nocudalib -nocudainc --cuda-device-only -Wno-c++11-narrowing -include compat/cuda/cuda_runtime.h -o cuda-probe.ptx cuda-probe.cu; echo rc=$?; echo without-m64 && clang --cuda-gpu-arch=sm_52 -O2 -std=c++11 -S -nocudalib -nocudainc --cuda-device-only -Wno-c++11-narrowing -include compat/cuda/cuda_runtime.h -o cuda-probe.ptx cuda-probe.cu; echo rc=$?; echo via-wrapper && /d/a/libav/libav/src/clang-cuda.sh --cuda-gpu-arch=sm_52 -O2 -std=c++11 -m64 -S -nocudalib -nocudainc --cuda-device-only -Wno-c++11-narrowing -include compat/cuda/cuda_runtime.h -o cuda-probe.ptx cuda-probe.cu; echo rc=$?"
+        C:\msys64\msys2_shell.cmd -defterm -no-start -msys -here -c "cd /d/a/libav/libav/FFmpeg && echo with-m64 && clang --cuda-gpu-arch=sm_52 -O2 -std=c++11 -m64 -S -nocudalib -nocudainc --cuda-device-only -Wno-c++11-narrowing -include compat/cuda/cuda_runtime.h -o cuda-probe.ptx cuda-probe.cu; echo rc=$?; echo without-m64 && clang --cuda-gpu-arch=sm_52 -O2 -std=c++11 -S -nocudalib -nocudainc --cuda-device-only -Wno-c++11-narrowing -include compat/cuda/cuda_runtime.h -o cuda-probe.ptx cuda-probe.cu; echo rc=$?; echo via-wrapper && bash /d/a/libav/libav/src/clang-cuda.sh --cuda-gpu-arch=sm_52 -O2 -std=c++11 -m64 -S -nocudalib -nocudainc --cuda-device-only -Wno-c++11-narrowing -include compat/cuda/cuda_runtime.h -o cuda-probe.ptx cuda-probe.cu; echo rc=$?"
 
     - name: npm install
       run: npm install
