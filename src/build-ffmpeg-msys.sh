@@ -49,7 +49,7 @@ export PKG_CONFIG_PATH=$PKG_CONFIG_PATH:$PWD/../src/pkgconfig
 
 # Newer MSYS2 clang no longer accepts FFmpeg's default sm_30 target; use
 # Maxwell-class PTX, which is forward-compatible with newer NVIDIA GPUs.
-./configure --disable-filter=gfxcapture --enable-libopenh264 --enable-encoder=libopenh264 --enable-libopus --enable-encoder=libopus --enable-decoder=libopus --enable-libvpl --enable-libglslang --enable-cuda-llvm --enable-nvdec --nvccflags="--cuda-gpu-arch=sm_52 -O2" --toolchain=msvc
+./configure --disable-filter=gfxcapture --enable-libopenh264 --enable-encoder=libopenh264 --enable-libopus --enable-encoder=libopus --enable-decoder=libopus --enable-libvpl --enable-libglslang --enable-cuda-llvm --enable-nvdec --nvcc="$PWD/../src/clang-cuda.sh" --nvccflags="--cuda-gpu-arch=sm_52 -O2" --toolchain=msvc
 if [ "$?" != "0" ]
 then
   exit 1
