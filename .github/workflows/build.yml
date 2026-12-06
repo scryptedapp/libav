@@ -28,7 +28,7 @@ jobs:
           ubuntu-22.04-arm,
           macos-latest,
           macos-15-intel,
-          self-hosted-windows-x86_64,
+          windows-2022,
         ]
 
     runs-on: ${{ matrix.os }}
@@ -36,14 +36,14 @@ jobs:
     steps:
     - uses: actions/checkout@v4
       with:
-        # Linux builds fetch shallow submodules below. Keep the existing full
-        # checkout for the persistent Windows runner and the macOS jobs.
-        submodules: ${{ !startsWith(matrix.os, 'ubuntu') }}
+        # Linux and Windows fetch shallow submodules below. The macOS jobs keep
+        # the existing full checkout.
+        submodules: ${{ startsWith(matrix.os, 'macos') }}
 
     # Full FFmpeg/openh264 clones are hundreds of MB; shallow submodules are
     # sufficient for the pinned build commits.
     - name: Checkout submodules
-      if: ${{ startsWith(matrix.os, 'ubuntu') }}
+      if: ${{ !startsWith(matrix.os, 'macos') }}
       run: git submodule update --init --force --depth 1 --jobs 4
 
     - name: Set up Homebrew
@@ -97,6 +97,31 @@ jobs:
       if: ${{ matrix.os == 'macos-15-intel' }}
       run: brew install nasm cmake
 
+    # The hosted Windows runner has MSYS2 but not these packages, and no
+    # Vulkan SDK. 1.3.296.0 is the closest installer still available to the
+    # 1.3.280.0 used by the retired self-hosted runner; the hardcoded paths in
+    # binding.gyp and src/pkgconfig/glslang.pc point at it.
+    - name: Install Windows Vulkan SDK
+      if: ${{ matrix.os == 'windows-2022' }}
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $url = 'https://sdk.lunarg.com/sdk/download/1.3.296.0/windows/VulkanSDK-1.3.296.0-Installer.exe'
+        $installer = Join-Path $env:RUNNER_TEMP 'VulkanSDK-1.3.296.0-Installer.exe'
+        Invoke-WebRequest -Uri $url -OutFile $installer
+        $proc = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList '--accept-licenses', '--default-answer', '--confirm-command', 'install'
+        if ($proc.ExitCode -ne 0) { throw "Vulkan SDK installer exited with $($proc.ExitCode)" }
+        $sdk = 'C:\VulkanSDK\1.3.296.0'
+        if (-not (Test-Path "$sdk\Lib\glslang.lib")) {
+          Get-ChildItem 'C:\VulkanSDK' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
+          throw "Vulkan SDK not installed at $sdk"
+        }
+
+    - name: Install Windows MSYS2 dependencies
+      if: ${{ matrix.os == 'windows-2022' }}
+      shell: cmd
+      run: C:\msys64\msys2_shell.cmd -defterm -no-start -msys -here -c "pacman -S --noconfirm --needed yasm nasm pkg-config clang diffutils make"
+
     - name: Set up Python
       uses: actions/setup-python@v2
       with:
@@ -105,6 +130,12 @@ jobs:
       # this action does not have 3.10 available for linux arm64 (or any version at time of checking).
       # https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json
       if: ${{ matrix.os == 'macos-latest' || matrix.os == 'macos-15-intel' }}
+
+    - name: Set up Python 3.10 (Windows)
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+      if: ${{ matrix.os == 'windows-2022' }}
 
     - name: Use Node.js 22.x
       uses: actions/setup-node@v4
@@ -118,14 +149,33 @@ jobs:
         SKIP_SCRYPTED_LIBAV_PREBUILD: true
 
     - run: rm -f FFmpeg/ffmpeg
-      if: ${{ matrix.os != 'self-hosted-windows-x86_64' }}
+      if: ${{ matrix.os != 'windows-2022' }}
 
     - run: rm -Force -ErrorAction SilentlyContinue FFmpeg/ffmpeg.exe
-      if: ${{ matrix.os == 'self-hosted-windows-x86_64' }}
+      if: ${{ matrix.os == 'windows-2022' }}
 
     - run: npm run prebuildify-${{ matrix.os }}
       env:
         FFMPEG_NO_REBUILD: true
+
+    - name: Verify Windows GPU backends
+      if: ${{ matrix.os == 'windows-2022' }}
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $exe = '.\FFmpeg\ffmpeg.exe'
+        $hw = (& $exe -hide_banner -hwaccels 2>&1 | Out-String)
+        $enc = (& $exe -hide_banner -encoders 2>&1 | Out-String)
+        $fil = (& $exe -hide_banner -filters 2>&1 | Out-String)
+        foreach ($n in @('cuda', 'vulkan', 'qsv')) {
+          if ($hw -notmatch "\b$n\b") { throw "missing hwaccel: $n" }
+        }
+        foreach ($n in @('h264_nvenc', 'hevc_nvenc', 'av1_nvenc', 'h264_qsv', 'libopenh264')) {
+          if ($enc -notmatch $n) { throw "missing encoder: $n" }
+        }
+        foreach ($n in @('scale_cuda', 'scale_vulkan')) {
+          if ($fil -notmatch $n) { throw "missing filter: $n" }
+        }
 
     - run: npm run prebuildify-upload -- ${{ secrets.GITHUB_TOKEN }}
       if: ${{ github.event.inputs.uploadAssets != 'false' }}

@@ -27,6 +27,7 @@
     "prebuildify-self-hosted-windows-x86_64": "npm run prebuildify-x64",
     "prebuildify-ubuntu-22.04": "npm run prebuildify-x64",
     "prebuildify-ubuntu-22.04-arm": "npm run prebuildify-arm64",
+    "prebuildify-windows-2022": "npm run prebuildify-x64",
     "prebuildify-windows-latest": "npm run prebuildify-x64",
     "node-gyp-build": "node-gyp build",
     "node-gyp-rebuild": "node-gyp rebuild",
